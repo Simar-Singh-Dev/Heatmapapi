@@ -1,0 +1,429 @@
+{
+ "model": {
+  "tasks": [
+   {
+    "id": 0,
+    "taskGroupID": null,
+    "engineId": 1,
+    "taskName": "ICAR - E-mail owners (AI SMTP)",
+    "isEnabled": true,
+    "configuration": {
+     "priorityLevel": 1,
+     "deliveries": [
+      {
+       "deliveryName": "ICAR owner e-mail",
+       "deliveryTypeID": 9,
+       "systemTaskTypeID": null,
+       "isEnabled": true,
+       "fileDelivery": null,
+       "emailDelivery": {
+        "htmlFilePath": "C:\\ICAR\\ICAR_Owner_Email_Template.html",
+        "subject": "{Subject}",
+        "recipient": "",
+        "fromAddress": "",
+        "emailTriggerTypeID": 1,
+        "aI_SMTPSettingID": 1,
+        "includeLinkToFile": false,
+        "includeFile": false
+       },
+       "sharePointDelivery": null
+      }
+     ],
+     "systemTaskTypeID": null,
+     "description": "Sends the ICAR owner e-mails through Asset Intellect's SMTP setting 'Default SMTP': N1 when an ICAR is opened from the Drafts page or re-assigned (to the owner, cc AMS Champion) and N2 'Due TODAY' on the due date (to the owner). Trigger: a new row in dbo.ICAR_Alarm_MailQueue_V (one row = one e-mail). Recipients: dbo.ICAR_Alarm_MailTo_V (owner + cc); the engine sends each new queue ID once. Template: C:\\ICAR\\ICAR_Owner_Email_Template.html. Off switch: ICAR setting NotificationsEnabled = 0.",
+     "createdBy": "Dimension Software",
+     "createdDate": "2026-11-29T00:00:00.000Z",
+     "modifiedBy": "Dimension Software",
+     "modifiedDate": "2026-11-29T00:00:00.000Z"
+    },
+    "triggers": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "Manual Trigger",
+      "isEnabled": false,
+      "typeID": 1,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": null,
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": null,
+       "eventFrame": null,
+       "piTag": null,
+       "manual": {
+        "isProcesed": false
+       }
+      },
+      "additionalData": null,
+      "task": null
+     },
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "New ICAR owner e-mail queued",
+      "isEnabled": true,
+      "typeID": 7,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": null,
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": {
+        "datasourceID": 1,
+        "triggerOnNew": true,
+        "sqlQueryOnNew": "SELECT q.ID, q.Code, q.Subject, q.Body, q.Link FROM dbo.ICAR_Alarm_MailQueue_V q ORDER BY q.ID DESC",
+        "columnNameForID": "ID",
+        "triggerOnEdit": false,
+        "sqlQueryOnEdit": "",
+        "columnNameForLastModifiedDate": "",
+        "columnNameForLastRowState": "",
+        "tableForIDOnEdit": "",
+        "columnNameForIDOnEdit": "",
+        "monitoredColumnsOnEdit": []
+       },
+       "eventFrame": null,
+       "piTag": null,
+       "manual": null
+      },
+      "additionalData": null,
+      "task": null
+     }
+    ],
+    "actions": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "actionName": "Send owner e-mail",
+      "isEnabled": true,
+      "typeID": 24,
+      "configuration": {
+       "parameters": [
+        {
+         "name": "ID",
+         "typeID": 11,
+         "defaultValue": "0",
+         "propertyName": "ID",
+         "passValue": "{ID}"
+        },
+        {
+         "name": "Code",
+         "typeID": 11,
+         "defaultValue": "",
+         "propertyName": "Code",
+         "passValue": "{Code}"
+        },
+        {
+         "name": "Subject",
+         "typeID": 11,
+         "defaultValue": "",
+         "propertyName": "Subject",
+         "passValue": "{Subject}"
+        },
+        {
+         "name": "Body",
+         "typeID": 11,
+         "defaultValue": "",
+         "propertyName": "Body",
+         "passValue": "{Body}"
+        },
+        {
+         "name": "Link",
+         "typeID": 11,
+         "defaultValue": "",
+         "propertyName": "Link",
+         "passValue": "{Link}"
+        }
+       ],
+       "excelConfig": null,
+       "ssrsConfig": null,
+       "powershellConfig": null,
+       "pythonConfig": null,
+       "piToSQLConfig": null,
+       "shiftHandoverConfig": null,
+       "emailConfig": null,
+       "teamsMessageConfig": null,
+       "directDeliveryConfig": {
+        "mapFromQuery": true,
+        "datasourceID": 1,
+        "sqlQuery": "SELECT m.emailaddress FROM dbo.ICAR_Alarm_MailTo_V m WHERE m.ID = {ID}",
+        "recipients": [
+         "{emailaddress}"
+        ],
+        "deliveryFilePath": ""
+       },
+       "rConfig": null,
+       "printToPDFConfig": null
+      },
+      "additionalData": null,
+      "task": null,
+      "actionTagMaskConfigs": null
+     }
+    ],
+    "history": null,
+    "taskGroup": null,
+    "engine": null
+   },
+   {
+    "id": 0,
+    "taskGroupID": null,
+    "engineId": 1,
+    "taskName": "ICAR - Daily due-date check",
+    "isEnabled": true,
+    "configuration": {
+     "priorityLevel": 1,
+     "deliveries": [],
+     "systemTaskTypeID": null,
+     "description": "Every day at 07:00: runs the ICAR daily check, which queues the 'Due TODAY' owner e-mail (N2) for every Open / In progress / Awaiting MOC ICAR due today; the task 'ICAR - E-mail owners (AI SMTP)' sends it. No SMTP here. Runs Invoke-IcarScheduler.ps1 from $ScriptFolder (set in the action): -Mode DueToday. Log: C:\\ICAR\\Logs on the engine server.",
+     "createdBy": "Dimension Software",
+     "createdDate": "2026-11-29T00:00:00.000Z",
+     "modifiedBy": "Dimension Software",
+     "modifiedDate": "2026-11-29T00:00:00.000Z"
+    },
+    "triggers": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "Manual Trigger",
+      "isEnabled": false,
+      "typeID": 1,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": null,
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": null,
+       "eventFrame": null,
+       "piTag": null,
+       "manual": {
+        "isProcesed": false
+       }
+      },
+      "additionalData": null,
+      "task": null
+     },
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "Daily 07:00",
+      "isEnabled": true,
+      "typeID": 2,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": {
+        "sendTimes": "07:00",
+        "days": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7
+        ]
+       },
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": null,
+       "eventFrame": null,
+       "piTag": null,
+       "manual": null
+      },
+      "additionalData": null,
+      "task": null
+     }
+    ],
+    "actions": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "actionName": "Daily due-date check",
+      "isEnabled": true,
+      "typeID": 11,
+      "configuration": {
+       "parameters": [],
+       "excelConfig": null,
+       "ssrsConfig": null,
+       "powershellConfig": {
+        "sourceOptionID": 2,
+        "scriptLocation": "",
+        "scriptText": "# ICAR - daily due-date check (queues the Due TODAY e-mails)\r\n# >>> Change $ScriptFolder to the folder on the scheduling-engine server where you copied Invoke-IcarScheduler.ps1 <<<\r\n$ScriptFolder = 'C:\\ICAR'\r\ntry { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch { }\r\n& (Join-Path $ScriptFolder 'Invoke-IcarScheduler.ps1') -Mode DueToday\r\nexit $LASTEXITCODE\r\n",
+        "scriptTimeout": 10,
+        "convertOutputToPDF": false,
+        "convertToPDFConfig": {
+         "name": "",
+         "paperSizeType": 0,
+         "paperOrientationType": 0,
+         "paperMarginTop": 0,
+         "paperMarginBottom": 0,
+         "paperMarginLeft": 0,
+         "paperMarginRight": 0,
+         "backgroundGraphics": false
+        },
+        "useHostPowershell": true
+       },
+       "pythonConfig": null,
+       "piToSQLConfig": null,
+       "shiftHandoverConfig": null,
+       "emailConfig": null,
+       "teamsMessageConfig": null,
+       "directDeliveryConfig": null,
+       "rConfig": null,
+       "printToPDFConfig": null
+      },
+      "additionalData": null,
+      "task": null,
+      "actionTagMaskConfigs": null
+     }
+    ],
+    "history": null,
+    "taskGroup": null,
+    "engine": null
+   },
+   {
+    "id": 0,
+    "taskGroupID": null,
+    "engineId": 1,
+    "taskName": "ICAR - Weekly top-10 bad actors to Drafts",
+    "isEnabled": true,
+    "configuration": {
+     "priorityLevel": 1,
+     "deliveries": [],
+     "systemTaskTypeID": null,
+     "description": "Every Monday at 06:00: the ICAR weekly screening for every enabled site - the top-10 alarms by activations (bad actors) of the week become Draft ICARs on the Drafts page (an alarm that already has an open ICAR is not drafted again). No e-mail. The week = the 7 days to today (PeriodEnd = ''). Runs Invoke-IcarScheduler.ps1 from $ScriptFolder (set in the action): -Mode WeeklyDrafts. Result: dbo.ICAR_Alarm_Run and the Drafts page.",
+     "createdBy": "Dimension Software",
+     "createdDate": "2026-11-29T00:00:00.000Z",
+     "modifiedBy": "Dimension Software",
+     "modifiedDate": "2026-11-29T00:00:00.000Z"
+    },
+    "triggers": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "Manual Trigger",
+      "isEnabled": false,
+      "typeID": 1,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": null,
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": null,
+       "eventFrame": null,
+       "piTag": null,
+       "manual": {
+        "isProcesed": false
+       }
+      },
+      "additionalData": null,
+      "task": null
+     },
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "Monday 06:00",
+      "isEnabled": true,
+      "typeID": 2,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": {
+        "sendTimes": "06:00",
+        "days": [
+         1
+        ]
+       },
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": null,
+       "eventFrame": null,
+       "piTag": null,
+       "manual": null
+      },
+      "additionalData": null,
+      "task": null
+     }
+    ],
+    "actions": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "actionName": "Weekly screening - top-10 drafts",
+      "isEnabled": true,
+      "typeID": 11,
+      "configuration": {
+       "parameters": [],
+       "excelConfig": null,
+       "ssrsConfig": null,
+       "powershellConfig": {
+        "sourceOptionID": 2,
+        "scriptLocation": "",
+        "scriptText": "# ICAR - weekly top-10 bad actors -> Drafts\r\n# >>> Change $ScriptFolder to the folder on the scheduling-engine server where you copied Invoke-IcarScheduler.ps1 <<<\r\n$ScriptFolder = 'C:\\ICAR'\r\ntry { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force } catch { }\r\n& (Join-Path $ScriptFolder 'Invoke-IcarScheduler.ps1') -Mode WeeklyDrafts\r\nexit $LASTEXITCODE\r\n",
+        "scriptTimeout": 30,
+        "convertOutputToPDF": false,
+        "convertToPDFConfig": {
+         "name": "",
+         "paperSizeType": 0,
+         "paperOrientationType": 0,
+         "paperMarginTop": 0,
+         "paperMarginBottom": 0,
+         "paperMarginLeft": 0,
+         "paperMarginRight": 0,
+         "backgroundGraphics": false
+        },
+        "useHostPowershell": true
+       },
+       "pythonConfig": null,
+       "piToSQLConfig": null,
+       "shiftHandoverConfig": null,
+       "emailConfig": null,
+       "teamsMessageConfig": null,
+       "directDeliveryConfig": null,
+       "rConfig": null,
+       "printToPDFConfig": null
+      },
+      "additionalData": null,
+      "task": null,
+      "actionTagMaskConfigs": null
+     }
+    ],
+    "history": null,
+    "taskGroup": null,
+    "engine": null
+   }
+  ],
+  "datasources": {
+   "engines": [
+    {
+     "id": 1,
+     "engineName": "AI Scheduling Engine"
+    }
+   ],
+   "taskGroups": [],
+   "sqlDataSources": [],
+   "rootElements": [],
+   "smtpSettings": [],
+   "ssrsUrls": []
+  }
+ },
+ "content": "SchedulingTasks",
+ "version": "3.5.0.110",
+ "exportedURL": "https://AKL-ENG-P01.dimension.software.co.nz/AssetIntellect"
+}
