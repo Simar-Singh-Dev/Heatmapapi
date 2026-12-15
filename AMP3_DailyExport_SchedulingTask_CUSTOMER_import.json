@@ -1,0 +1,174 @@
+{
+ "model": {
+  "tasks": [
+   {
+    "id": 0,
+    "taskGroupID": null,
+    "engineId": 1,
+    "taskName": "Alarm Sentinel - Daily Export (AMP3)",
+    "isEnabled": true,
+    "configuration": {
+     "priorityLevel": 1,
+     "deliveries": [],
+     "systemTaskTypeID": null,
+     "description": "Every day at 01:15: exports each finished day of Alarm Sentinel AMP3 alarms (DC3-DBAS-LOBA / ASPortal / dbo._MaadenAMP3_DCS_ProcessAlarmsAMP3_2, read-only) to one CSV per day in C:\\File Viewers\\Alarm Sentinel Exports\\AMP3, shown by the File Viewer slide-out 'AMP-III Detail - Daily alarm exports'. Catches up any missing days (120 days back). Log: C:\\File Viewers\\Alarm Sentinel Exports\\AMP3\\_logs\\AS_Daily_Export.log",
+     "createdBy": "Dimension Software",
+     "createdDate": null,
+     "modifiedBy": "Dimension Software",
+     "modifiedDate": null
+    },
+    "triggers": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "Manual Trigger",
+      "isEnabled": false,
+      "typeID": 1,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": null,
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": null,
+       "eventFrame": null,
+       "piTag": null,
+       "manual": {
+        "isProcesed": false
+       }
+      },
+      "additionalData": null,
+      "task": null
+     },
+     {
+      "id": 0,
+      "taskId": 0,
+      "triggerName": "Daily 01:15",
+      "isEnabled": true,
+      "typeID": 2,
+      "nextRunTime": null,
+      "lastRunTime": null,
+      "retryCount": 0,
+      "configuration": {
+       "delayBy": null,
+       "dayAndTime": {
+        "sendTimes": "01:15",
+        "days": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7
+        ]
+       },
+       "monthly": null,
+       "periodOffset": null,
+       "sqlRecord": null,
+       "eventFrame": null,
+       "piTag": null,
+       "manual": null
+      },
+      "additionalData": null,
+      "task": null
+     }
+    ],
+    "actions": [
+     {
+      "id": 0,
+      "taskId": 0,
+      "actionName": "Export AMP3 alarm days to CSV",
+      "isEnabled": true,
+      "typeID": 11,
+      "configuration": {
+       "parameters": null,
+       "excelConfig": null,
+       "ssrsConfig": null,
+       "powershellConfig": {
+        "sourceOptionID": 2,
+        "scriptLocation": "",
+        "scriptText": "<#\n  Alarm Sentinel daily export - inline script for an Asset Intellect Scheduling Engine PowerShell action.\n  Writes one CSV per site day into a folder a File Viewer configuration points at.\n  Catch-up: every finished day (site time) that has alarms and no file yet is exported, so a missed run fills itself in.\n  Read-only on SQL (Windows authentication = the scheduling engine's service account). No passwords.\n  Log: <ExportFolder>\\_logs\\AS_Daily_Export.log   Files: <FilePrefix>_yyyy-MM-dd.csv (UTF-8 with BOM, opens in Excel)\n#>\n# ---------------- settings (Ma'aden: alarm DB ASPortal on DC3-DBAS-LOBA, engine account MAADEN\\svc_DSApps) ----------------\n$SqlServer     = 'DC3-DBAS-LOBA'\n$Database      = 'ASPortal'\n$Table         = '_MaadenAMP3_DCS_ProcessAlarmsAMP3_2'\n$ExportFolder  = 'C:\\File Viewers\\Alarm Sentinel Exports\\AMP3'      # same folder as the File Viewer 'AMP-III Daily Alarm Exports'\n$FilePrefix    = 'Maaden_AMP3_Alarms'\n$SiteTimeZone  = 'Arab Standard Time'          # Alarm Sentinel TimeStamp is site time\n$CatchUpDays   = 120                           # how far back to look for days without a file\n$MinRowsPerDay = 10                            # skip near-empty days (e.g. a single row at midnight)\n$KeepDays      = 0                             # delete files older than N days (0 = keep all)\n# Columns in the file: 'TableColumn=Header' (same headings as the Alarm Sentinel export)\n$Columns = 'TimeStamp=TimeStamp', 'Source=TAG', 'Data=Message', 'Description=Description', 'Condition=Condition',\n           'Operator=Operator', 'ActiveState=Active State', 'AckState=Ack State', 'AckRequired=Ack Required',\n           'Priority=Priority', 'IsStanding=IsStanding', 'IsStale=IsStale', 'IsChattering=IsChattering',\n           'IsFleeting=IsFleeting', 'TagKey=TagKey',\n           'EventType=Event Type', 'SubCondition=Sub Condition', 'EventCategory=Event Category', 'Severity=Severity', 'Quality=Quality'\n# columns that are not in the table are skipped (logged once per run)\n# ------------------------------------------\n\n$ErrorActionPreference = 'Stop'\n$Inv = [Globalization.CultureInfo]::InvariantCulture\n$LogFile = Join-Path $ExportFolder '_logs\\AS_Daily_Export.log'\nfunction Log([string]$m, [string]$lvl = 'INFO') {\n  $l = '{0} {1,-5} {2}' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), $lvl, $m\n  Write-Output $l\n  try { Add-Content -Path $LogFile -Value $l -Encoding UTF8 } catch { }\n}\nfunction Csv($v) {\n  if ($null -eq $v -or $v -is [DBNull]) { return '' }\n  if ($v -is [datetime]) { $s = $v.ToString('yyyy-MM-dd HH:mm:ss', $Inv) }\n  elseif ($v -is [bool]) { $s = if ($v) { 'True' } else { 'False' } }\n  elseif ($v -is [IFormattable]) { $s = $v.ToString($null, $Inv) }\n  else { $s = [string]$v }\n  if ($s.IndexOfAny([char[]]@(',', '\"', \"`r\", \"`n\")) -ge 0 -or $s.Length -ne $s.Trim().Length) { return '\"' + $s.Replace('\"', '\"\"') + '\"' }\n  $s\n}\n$br = { param($n) '[' + ([string]$n).Replace(']', ']]') + ']' }\n\n$cn = $null; $written = 0; $failed = 0\ntry {\n  New-Item (Join-Path $ExportFolder '_logs') -ItemType Directory -Force | Out-Null\n  $stage = Join-Path $ExportFolder '_staging'; New-Item $stage -ItemType Directory -Force | Out-Null\n  $siteNow = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, $SiteTimeZone)\n  $today = $siteNow.Date\n  Log \"Start as $([Security.Principal.WindowsIdentity]::GetCurrent().Name): $SqlServer/$Database/$Table -> $ExportFolder (site today $($today.ToString('yyyy-MM-dd')))\"\n\n  $cn = New-Object Data.SqlClient.SqlConnection \"Server=$SqlServer;Database=$Database;Integrated Security=True;TrustServerCertificate=True;Application Name=AS_Daily_Export\"\n  $cn.Open()\n\n  # days that have alarms, finished in site time, within the catch-up window\n  $cmd = $cn.CreateCommand(); $cmd.CommandTimeout = 600\n  $cmd.CommandText = \"SELECT CAST([TimeStamp] AS date) AS d, COUNT(*) AS n FROM dbo.$(& $br $Table) WITH (NOLOCK) WHERE [TimeStamp] >= @From AND [TimeStamp] < @To GROUP BY CAST([TimeStamp] AS date) ORDER BY 1\"\n  [void]$cmd.Parameters.Add('@From', [Data.SqlDbType]::DateTime2); $cmd.Parameters['@From'].Value = $today.AddDays(-$CatchUpDays)\n  [void]$cmd.Parameters.Add('@To', [Data.SqlDbType]::DateTime2);   $cmd.Parameters['@To'].Value = $today\n  $days = New-Object Data.DataTable; $days.Load($cmd.ExecuteReader())\n\n  # only the columns this table really has\n  $cc = $cn.CreateCommand(); $cc.CommandText = \"SELECT c.name FROM sys.columns c WHERE c.object_id = OBJECT_ID(@t)\"\n  [void]$cc.Parameters.Add('@t', [Data.SqlDbType]::NVarChar, 300); $cc.Parameters['@t'].Value = 'dbo.' + (& $br $Table)\n  $have = New-Object Collections.Generic.List[string]; $rr = $cc.ExecuteReader(); while ($rr.Read()) { $have.Add($rr.GetString(0)) }; $rr.Close()\n  if ($have.Count -eq 0) { throw \"table dbo.$Table not found in $Database (or no read access for this account)\" }\n  $use = @($Columns | Where-Object { $have -contains $_.Split('=')[0] })\n  $skip = @($Columns | Where-Object { $have -notcontains $_.Split('=')[0] } | ForEach-Object { $_.Split('=')[0] })\n  if ($skip.Count) { Log (\"columns not in the table (skipped): \" + ($skip -join ', ')) }\n  if ($have -notcontains 'TimeStamp') { throw \"dbo.$Table has no [TimeStamp] column\" }\n  $order = if ($have -contains 'ID') { '[TimeStamp], [ID]' } else { '[TimeStamp]' }\n  $sel = ($use | ForEach-Object { & $br ($_.Split('=')[0]) }) -join ', '\n  $hdr = ($use | ForEach-Object { Csv ($_.Split('=', 2)[1]) }) -join ','\n  $sql = \"SELECT $sel FROM dbo.$(& $br $Table) WITH (NOLOCK) WHERE [TimeStamp] >= @From AND [TimeStamp] < @To ORDER BY $order\"\n\n  foreach ($r in $days.Rows) {\n    $day = ([datetime]$r.d).Date\n    $name = '{0}_{1}.csv' -f $FilePrefix, $day.ToString('yyyy-MM-dd')\n    $final = Join-Path $ExportFolder $name\n    if (Test-Path $final) { continue }\n    if ([int]$r.n -lt $MinRowsPerDay) { Log \"$($day.ToString('yyyy-MM-dd')): only $($r.n) row(s) - skipped\"; continue }\n    try {\n      $tmp = Join-Path $stage $name; $n = 0; $sw = [Diagnostics.Stopwatch]::StartNew()\n      $c2 = $cn.CreateCommand(); $c2.CommandText = $sql; $c2.CommandTimeout = 1800\n      [void]$c2.Parameters.Add('@From', [Data.SqlDbType]::DateTime2); $c2.Parameters['@From'].Value = $day\n      [void]$c2.Parameters.Add('@To', [Data.SqlDbType]::DateTime2);   $c2.Parameters['@To'].Value = $day.AddDays(1)\n      $w = New-Object IO.StreamWriter($tmp, $false, (New-Object Text.UTF8Encoding($true))); $rd = $null\n      try {\n        $w.WriteLine($hdr); $rd = $c2.ExecuteReader()\n        $fc = $rd.FieldCount; $vals = New-Object object[] $fc; $parts = New-Object string[] $fc\n        while ($rd.Read()) { [void]$rd.GetValues($vals); for ($j = 0; $j -lt $fc; $j++) { $parts[$j] = Csv $vals[$j] }; $w.WriteLine([string]::Join(',', $parts)); $n++ }\n      } finally { if ($rd) { $rd.Close() }; $w.Close() }\n      Move-Item -Path $tmp -Destination $final -Force\n      $written++\n      Log (\"{0}: {1:N0} rows -> {2} ({3:N0} KB, {4:N1} s)\" -f $day.ToString('yyyy-MM-dd'), $n, $name, ((Get-Item $final).Length / 1KB), $sw.Elapsed.TotalSeconds)\n    } catch { $failed++; Log \"$($day.ToString('yyyy-MM-dd')) FAILED: $($_.Exception.Message)\" 'ERROR' }\n  }\n\n  if ($KeepDays -gt 0) {\n    Get-ChildItem $ExportFolder -File -Filter \"$($FilePrefix)_*.csv\" | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } |\n      ForEach-Object { Remove-Item $_.FullName -Force; Log \"removed $($_.Name) (older than $KeepDays days)\" }\n  }\n} catch {\n  $failed++; Log \"FAILED (line $($_.InvocationInfo.ScriptLineNumber)): $($_.Exception.Message)\" 'ERROR'\n} finally { if ($cn) { $cn.Close() } }\nLog \"Done: $written file(s) written, $failed failure(s)\" $(if ($failed) { 'ERROR' } else { 'INFO' })\nif ($failed) { throw \"Alarm Sentinel export: $failed failure(s) - see $LogFile\" }\n",
+        "scriptTimeout": 30,
+        "convertOutputToPDF": false,
+        "convertToPDFConfig": {
+         "name": "",
+         "paperSizeType": 0,
+         "paperOrientationType": 0,
+         "paperMarginTop": 0,
+         "paperMarginBottom": 0,
+         "paperMarginLeft": 0,
+         "paperMarginRight": 0,
+         "backgroundGraphics": false
+        },
+        "useHostPowershell": true
+       },
+       "pythonConfig": null,
+       "piToSQLConfig": null,
+       "shiftHandoverConfig": null,
+       "emailConfig": null,
+       "teamsMessageConfig": null,
+       "directDeliveryConfig": null,
+       "rConfig": null,
+       "printToPDFConfig": null
+      },
+      "additionalData": null,
+      "task": null,
+      "actionTagMaskConfigs": null
+     }
+    ],
+    "history": null,
+    "taskGroup": null,
+    "engine": null
+   }
+  ],
+  "datasources": {
+   "engines": [
+    {
+     "id": 1,
+     "engineConfigurationID": "4376176C-C2AD-4B99-9777-F6833ACC5F15",
+     "engineName": "AI Scheduling Engine",
+     "isRunning": true,
+     "lastSaved": "2026-12-11T19:03:49.917",
+     "configuration": {
+      "schedulePeriod": 5,
+      "scheduleOffset": 5,
+      "ssrsReportGenerationTimeout": 0,
+      "generalScriptTimeout": 0,
+      "logRefreshRateSeconds": 1,
+      "purgeLogDays": 10,
+      "triggerThreadCount": 4,
+      "actionThreadCount": 4,
+      "taskRetryCount": 3,
+      "taskRetryDelayMinutes": 1,
+      "runOnlySignedPowershellScripts": false,
+      "fileLogging": true,
+      "sqlLogging": true,
+      "teamsApplicationRegistrationID": null,
+      "sharepointApplicationRegistrationID": null,
+      "teamsSystemUserID": null,
+      "teamsAccessToken": null,
+      "teamsAccessTokenExpiryDate": null,
+      "teamsRefreshToken": null,
+      "teamsRefreshTokenExpiryDate": null,
+      "teamsAuthenticated": false,
+      "aiUsername": "",
+      "aiPassword": "",
+      "useEngineUser": false,
+      "isAIPasswordNotEncrypted": null
+     }
+    }
+   ],
+   "taskGroups": [],
+   "sqlDataSources": [],
+   "rootElements": [],
+   "smtpSettings": [],
+   "ssrsUrls": []
+  }
+ },
+ "content": "SchedulingEngineConfiguration",
+ "version": "3.5.0",
+ "exportedURL": null
+}
